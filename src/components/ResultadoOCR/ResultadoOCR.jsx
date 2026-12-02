@@ -12,7 +12,15 @@ const ETIQUETAS_DATOS = [
 ];
 
 export default function ResultadoOCR({ cargando, progreso, error, resultado }) {
-  const [mostrarTexto, setMostrarTexto] = useState(false);
+  const [copiado, setCopiado] = useState(false);
+  const [mostrarDatos, setMostrarDatos] = useState(false);
+
+  const copiarTexto = () => {
+    navigator.clipboard.writeText(resultado.textoOCR).then(() => {
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2000);
+    });
+  };
 
   if (cargando) {
     return (
@@ -40,37 +48,53 @@ export default function ResultadoOCR({ cargando, progreso, error, resultado }) {
 
   return (
     <div className="resultado-ocr">
-      {esDesconocido && (
-        <p className="resultado-ocr__aviso" role="alert">
-          No se pudo identificar el comprobante. Verifica la imagen e intenta nuevamente.
-        </p>
-      )}
-
-      <div className={`resultado-ocr__tipo resultado-ocr__tipo--${esDesconocido ? 'desconocido' : 'ok'}`}>
-        <span className="resultado-ocr__tipo-etiqueta">Tipo de comprobante</span>
-        <span className="resultado-ocr__tipo-valor">{tipo}</span>
+      {/* ── Texto crudo: resultado principal ── */}
+      <div className="resultado-ocr__texto-header">
+        <span className="resultado-ocr__texto-label">Texto detectado</span>
+        <button
+          type="button"
+          className="btn btn--texto resultado-ocr__btn-copiar"
+          onClick={copiarTexto}
+        >
+          {copiado ? '✓ Copiado' : 'Copiar'}
+        </button>
       </div>
+      <pre className="resultado-ocr__texto-crudo resultado-ocr__texto-crudo--principal">{textoOCR}</pre>
 
-      <dl className="resultado-ocr__datos">
-        {ETIQUETAS_DATOS.map(([clave, etiqueta]) => (
-          <div className="resultado-ocr__dato" key={clave}>
-            <dt>{etiqueta}</dt>
-            <dd className={datos[clave] === 'NO DETECTADO' ? 'resultado-ocr__no-detectado' : ''}>
-              {datos[clave]}
-            </dd>
-          </div>
-        ))}
-      </dl>
-
+      {/* ── Datos estructurados: detalle opcional ── */}
       <button
         type="button"
         className="btn btn--texto"
-        onClick={() => setMostrarTexto((valor) => !valor)}
+        onClick={() => setMostrarDatos((v) => !v)}
       >
-        {mostrarTexto ? 'Ocultar texto OCR detectado' : 'Ver texto OCR detectado'}
+        {mostrarDatos ? '▲ Ocultar datos extraídos' : '▼ Ver datos extraídos'}
       </button>
 
-      {mostrarTexto && <pre className="resultado-ocr__texto-crudo">{textoOCR}</pre>}
+      {mostrarDatos && (
+        <>
+          {esDesconocido && (
+            <p className="resultado-ocr__aviso" role="alert">
+              No se pudo identificar el tipo de comprobante.
+            </p>
+          )}
+
+          <div className={`resultado-ocr__tipo resultado-ocr__tipo--${esDesconocido ? 'desconocido' : 'ok'}`}>
+            <span className="resultado-ocr__tipo-etiqueta">Tipo de comprobante</span>
+            <span className="resultado-ocr__tipo-valor">{tipo}</span>
+          </div>
+
+          <dl className="resultado-ocr__datos">
+            {ETIQUETAS_DATOS.map(([clave, etiqueta]) => (
+              <div className="resultado-ocr__dato" key={clave}>
+                <dt>{etiqueta}</dt>
+                <dd className={datos[clave] === 'NO DETECTADO' ? 'resultado-ocr__no-detectado' : ''}>
+                  {datos[clave]}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
     </div>
   );
 }
