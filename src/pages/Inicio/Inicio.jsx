@@ -1,98 +1,137 @@
 import { useEffect, useRef, useState } from 'react';
 import UploadComprobante from '../../components/UploadComprobante/UploadComprobante';
-import PreviewComprobante from '../../components/PreviewComprobante/PreviewComprobante';
-import ResultadoOCR from '../../components/ResultadoOCR/ResultadoOCR';
+import RecortarImagen from '../../components/RecortarImagen/RecortarImagen';
 import Ticket from '../../components/Ticket/Ticket';
 import { reconocerTexto } from '../../services/ocrService';
-import { clasificarComprobante } from '../../utils/clasificarComprobante';
-import { extraerDatos } from '../../utils/extraerDatos';
 import './Inicio.css';
 
-const LARGO_MINIMO_TEXTO_VALIDO = 15;
+// Pasos del flujo
+const PASO = {
+  INICIO: 'INICIO',       // sin imagen
+  RECORTAR: 'RECORTAR',   // eligiendo zona de recorte
+  EDITAR: 'EDITAR',       // texto editable + imagen lista
+};
 
 const MENSAJE_CALIDAD_BAJA =
-  'No se pudo leer correctamente el comprobante. Intenta cargar una imagen más clara.';
+  'No se pudo leer correctamente la imagen. Intentá con una foto más clara.';
 
 const MENSAJE_ERROR_MOTOR =
-  'No se pudo iniciar el motor de OCR. Verifica tu conexión e intenta nuevamente.';
+  'No se pudo iniciar el motor de OCR. Verificá tu conexión e intentá nuevamente.';
 
 export default function Inicio() {
   const [imagenFile, setImagenFile] = useState(null);
-  const [imagenUrl, setImagenUrl] = useState(null);
+  const [imagenUrl, setImagenUrl] = useState(null);         // URL de la imagen original
+  const [imagenImpresion, setImagenImpresion] = useState(null); // dataURL del recorte (o imagen completa)
+  const [paso, setPaso] = useState(PASO.INICIO);
   const [cargando, setCargando] = useState(false);
   const [progreso, setProgreso] = useState(0);
   const [error, setError] = useState(null);
-  const [resultado, setResultado] = useState(null);
+  const [textoEditable, setTextoEditable] = useState('');
 
   const imagenUrlRef = useRef(null);
   imagenUrlRef.current = imagenUrl;
 
-  // Libera el Object URL de la imagen al desmontar el componente, para no
-  // retener la imagen en memoria más de lo necesario.
   useEffect(() => () => {
     if (imagenUrlRef.current) URL.revokeObjectURL(imagenUrlRef.current);
   }, []);
 
-  const limpiarEstadoComprobante = () => {
-    setCargando(false);
-    setProgreso(0);
-    setError(null);
-    setResultado(null);
-  };
-
+  // ── Selección de imagen ──────────────────────────────────────────────────
   const manejarSeleccion = (archivo) => {
     if (imagenUrl) URL.revokeObjectURL(imagenUrl);
     setImagenFile(archivo);
     setImagenUrl(URL.createObjectURL(archivo));
-    limpiarEstadoComprobante();
+    setImagenImpresion(null);
+    setTextoEditable('');
+    setError(null);
+    setPaso(PASO.RECORTAR);
   };
 
-  const manejarQuitarImagen = () => {
+  const reiniciar = () => {
     if (imagenUrl) URL.revokeObjectURL(imagenUrl);
     setImagenFile(null);
     setImagenUrl(null);
-    limpiarEstadoComprobante();
+    setImagenImpresion(null);
+    setTextoEditable('');
+    setError(null);
+    setCargando(false);
+    setProgreso(0);
+    setPaso(PASO.INICIO);
   };
 
-  const manejarAnalizar = async () => {
-    if (!imagenFile) return;
-
+  // ── OCR ─────────────────────────────────────────────────────────────────
+  const ejecutarOCR = async (fuente) => {
     setCargando(true);
     setError(null);
-    setResultado(null);
     setProgreso(0);
-
     try {
-      const textoOCR = await reconocerTexto(imagenFile, setProgreso);
-
-      if (textoOCR.trim().length < LARGO_MINIMO_TEXTO_VALIDO) {
+      const texto = await reconocerTexto(fuente, setProgreso);
+      if (texto.trim().length < 5) {
         setError(MENSAJE_CALIDAD_BAJA);
+        setCargando(false);
         return;
       }
-
-      const tipo = clasificarComprobante(textoOCR);
-      const datos = extraerDatos(textoOCR, tipo);
-
-      setResultado({ tipo, datos, textoOCR });
+      setTextoEditable(texto);
+      setPaso(PASO.EDITAR);
     } catch (err) {
-      // Se distingue un fallo real del motor OCR (red, carga de worker/wasm)
-      // de "no se detectó texto", para no mostrarle al usuario un mensaje
-      // de "imagen borrosa" cuando el problema es, por ejemplo, que no se
-      // pudieron cargar los archivos del motor.
-      console.error('Error al analizar el comprobante:', err);
+      console.error(err);
       setError(MENSAJE_ERROR_MOTOR);
     } finally {
       setCargando(false);
     }
   };
 
-  const manejarImprimir = () => {
-    window.print();
+  // ── Recorte confirmado ───────────────────────────────────────────────────
+  const manejarRecorte = (canvas) => {
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+    setImagenImpresion(dataUrl);
+    // Convertir canvas a Blob para pasarlo al OCR
+    canvas.toBlob((blob) => ejecutarOCR(blob), 'image/jpeg', 0.92);
   };
 
-  const puedeAnalizar = Boolean(imagenFile) && !cargando;
-  const puedeImprimir = Boolean(resultado) && !cargando;
+  // ── Sin recorte: usar imagen completa ────────────────────────────────────
+  const manejarOmitirRecorte = () => {
+    setImagenImpresion(imagenUrl);
+    ejecutarOCR(imagenFile);
+  };
 
+  const manejarImprimir = () => window.print();
+
+  // ══════════════════════════════════════════════════════════════════════════
+
+  if (paso === PASO.INICIO) {
+    return (
+      <div className="pagina-inicio">
+        <div className="tarjeta no-imprimir">
+          <header className="pagina-inicio__encabezado">
+            <h1>LECTOR DE COMPROBANTES</h1>
+          </header>
+          <UploadComprobante onImagenSeleccionada={manejarSeleccion} disabled={false} />
+        </div>
+      </div>
+    );
+  }
+
+  if (paso === PASO.RECORTAR) {
+    return (
+      <div className="pagina-inicio">
+        <div className="tarjeta no-imprimir">
+          <header className="pagina-inicio__encabezado">
+            <h1>LECTOR DE COMPROBANTES</h1>
+          </header>
+          <RecortarImagen
+            imagenUrl={imagenUrl}
+            onRecorte={manejarRecorte}
+            onOmitir={manejarOmitirRecorte}
+          />
+          <button type="button" className="btn btn--texto" onClick={reiniciar}>
+            ← Cambiar imagen
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // PASO.EDITAR
   return (
     <div className="pagina-inicio">
       <div className="tarjeta no-imprimir">
@@ -100,45 +139,53 @@ export default function Inicio() {
           <h1>LECTOR DE COMPROBANTES</h1>
         </header>
 
-        <section className="pagina-inicio__carga">
-          <UploadComprobante onImagenSeleccionada={manejarSeleccion} disabled={cargando} />
-          <PreviewComprobante
-            imagenUrl={imagenUrl}
-            onQuitar={manejarQuitarImagen}
-            deshabilitado={cargando}
-          />
-        </section>
+        {cargando ? (
+          <div className="pagina-inicio__cargando">
+            <div className="spinner" />
+            <p>Leyendo imagen… {progreso}%</p>
+          </div>
+        ) : error ? (
+          <div className="pagina-inicio__error" role="alert">
+            <p>{error}</p>
+            <button type="button" className="btn btn--texto" onClick={reiniciar}>
+              Intentar de nuevo
+            </button>
+          </div>
+        ) : (
+          <>
+            {imagenImpresion && (
+              <img
+                src={imagenImpresion}
+                alt="Vista previa"
+                className="pagina-inicio__preview"
+              />
+            )}
 
-        <section className="pagina-inicio__acciones">
-          <button
-            type="button"
-            className="btn btn--secundario"
-            onClick={manejarAnalizar}
-            disabled={!puedeAnalizar}
-          >
-            ANALIZAR
-          </button>
-          <button
-            type="button"
-            className="btn btn--primario"
-            onClick={manejarImprimir}
-            disabled={!puedeImprimir}
-          >
-            IMPRIMIR
-          </button>
-        </section>
+            <label className="pagina-inicio__label" htmlFor="texto-ocr">
+              Texto detectado — editalo si algo salió mal
+            </label>
+            <textarea
+              id="texto-ocr"
+              className="pagina-inicio__textarea"
+              value={textoEditable}
+              onChange={(e) => setTextoEditable(e.target.value)}
+              rows={10}
+              spellCheck={false}
+            />
 
-        <section className="pagina-inicio__resultado">
-          <ResultadoOCR
-            cargando={cargando}
-            progreso={progreso}
-            error={error}
-            resultado={resultado}
-          />
-        </section>
+            <div className="pagina-inicio__acciones">
+              <button type="button" className="btn btn--primario" onClick={manejarImprimir}>
+                IMPRIMIR
+              </button>
+              <button type="button" className="btn btn--secundario" onClick={reiniciar}>
+                NUEVA IMAGEN
+              </button>
+            </div>
+          </>
+        )}
       </div>
 
-      <Ticket resultado={resultado} />
+      <Ticket imagenImpresion={imagenImpresion} textoEditable={textoEditable} />
     </div>
   );
 }
