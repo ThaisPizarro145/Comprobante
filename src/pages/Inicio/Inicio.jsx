@@ -3,6 +3,7 @@ import UploadComprobante from '../../components/UploadComprobante/UploadComproba
 import RecortarImagen from '../../components/RecortarImagen/RecortarImagen';
 import Ticket from '../../components/Ticket/Ticket';
 import { reconocerTexto } from '../../services/ocrService';
+import { conectarImpresora, imprimirTexto, impresoryaConectada } from '../../services/bluetoothPrinter';
 import './Inicio.css';
 
 // Pasos del flujo
@@ -27,6 +28,8 @@ export default function Inicio() {
   const [progreso, setProgreso] = useState(0);
   const [error, setError] = useState(null);
   const [textoEditable, setTextoEditable] = useState('');
+  const [nombreImpresora, setNombreImpresora] = useState(null);
+  const [estadoBT, setEstadoBT] = useState(''); // mensaje de estado BT
 
   const imagenUrlRef = useRef(null);
   imagenUrlRef.current = imagenUrl;
@@ -95,6 +98,28 @@ export default function Inicio() {
   };
 
   const manejarImprimir = () => window.print();
+
+  const manejarConectarBT = async () => {
+    setEstadoBT('Conectando…');
+    try {
+      const nombre = await conectarImpresora();
+      setNombreImpresora(nombre);
+      setEstadoBT(`✓ Conectada: ${nombre}`);
+    } catch (err) {
+      setEstadoBT(`Error: ${err.message}`);
+    }
+  };
+
+  const manejarImprimirBT = async () => {
+    if (!textoEditable.trim()) return;
+    setEstadoBT('Enviando…');
+    try {
+      await imprimirTexto(textoEditable);
+      setEstadoBT('✓ Enviado a la impresora');
+    } catch (err) {
+      setEstadoBT(`Error: ${err.message}`);
+    }
+  };
 
   // ══════════════════════════════════════════════════════════════════════════
 
@@ -180,6 +205,27 @@ export default function Inicio() {
               <button type="button" className="btn btn--secundario" onClick={reiniciar}>
                 NUEVA IMAGEN
               </button>
+            </div>
+
+            <div className="pagina-inicio__bt">
+              <div className="pagina-inicio__bt-botones">
+                <button
+                  type="button"
+                  className="btn btn--bt"
+                  onClick={manejarConectarBT}
+                >
+                  {impresoryaConectada() ? '🖨 Reconectar BT' : '🔵 Conectar impresora BT'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--bt btn--bt-imprimir"
+                  onClick={manejarImprimirBT}
+                  disabled={!impresoryaConectada() || !textoEditable.trim()}
+                >
+                  Enviar a impresora
+                </button>
+              </div>
+              {estadoBT ? <p className="pagina-inicio__bt-estado">{estadoBT}</p> : null}
             </div>
           </>
         )}

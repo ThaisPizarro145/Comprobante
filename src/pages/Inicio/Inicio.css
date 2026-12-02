@@ -99,3 +99,44 @@
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
 }
+
+.pagina-inicio__bt {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  border-top: 1px solid var(--color-borde);
+  padding-top: 1rem;
+}
+
+.pagina-inicio__bt-botones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.btn--bt {
+  background: #1a73e8;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 0.7rem 0.5rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn--bt:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn--bt-imprimir {
+  background: #0f9d58;
+}
+
+.pagina-inicio__bt-estado {
+  font-size: 0.82rem;
+  color: var(--color-texto-tenue);
+  margin: 0;
+  text-align: center;
+}
