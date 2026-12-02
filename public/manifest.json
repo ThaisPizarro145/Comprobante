@@ -1,0 +1,18 @@
+{
+  "name": "Lector de Comprobantes",
+  "short_name": "Comprobantes",
+  "description": "Escaneá y enviá comprobantes a tu impresora térmica",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f2f4f7",
+  "theme_color": "#1d4ed8",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
