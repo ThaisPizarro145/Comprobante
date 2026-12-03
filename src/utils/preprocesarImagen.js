@@ -20,13 +20,8 @@
 export async function preprocesarImagen(archivo) {
   const bitmap = await createImageBitmap(archivo);
 
-  const ANCHO_MINIMO = 1800;
-  // Fotos de cámara suelen venir en 3000-4000px+ de ancho: reconocerlas a
-  // tamaño completo no mejora la precisión (ya se superó el mínimo para una
-  // buena altura de línea) y sí hace mucho más lento tanto el preprocesado
-  // como el reconocimiento. Se limita el ancho máximo para acelerar sin
-  // perder calidad.
-  const ANCHO_MAXIMO = 2200;
+  const ANCHO_MINIMO = 1000;
+  const ANCHO_MAXIMO = 1400;
   let escala = 1;
   if (bitmap.width < ANCHO_MINIMO) escala = ANCHO_MINIMO / bitmap.width;
   else if (bitmap.width > ANCHO_MAXIMO) escala = ANCHO_MAXIMO / bitmap.width;

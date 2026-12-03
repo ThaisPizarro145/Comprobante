@@ -40,12 +40,10 @@ export async function reconocerTexto(imagen, onProgress) {
 
   try {
     await worker.setParameters({
-      // AUTO (segmentación automática de página): a diferencia de
-      // SINGLE_COLUMN, detecta y conserva todos los bloques de texto del
-      // comprobante (encabezado, cuerpo en dos columnas, pie con código),
-      // en vez de descartar los que no encajan en una sola columna.
-      tessedit_pageseg_mode: PSM.AUTO,
-      preserve_interword_spaces: '1',
+      // SINGLE_BLOCK: trata toda la imagen como un solo bloque de texto.
+      // Es más rápido que AUTO porque no pierde tiempo analizando el layout.
+      tessedit_pageseg_mode: PSM.SINGLE_BLOCK,
+      preserve_interword_spaces: '0',
     });
 
     const imagenProcesada = await preprocesarImagen(imagen);
